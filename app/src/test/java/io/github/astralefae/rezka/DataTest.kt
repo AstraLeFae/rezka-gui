@@ -6,7 +6,10 @@ import io.github.astralefae.rezka.data.Progress
 import io.github.astralefae.rezka.data.Quality
 import io.github.astralefae.rezka.data.Season
 import io.github.astralefae.rezka.data.Settings
+import io.github.astralefae.rezka.data.light
 import io.github.astralefae.rezka.data.pick
+import io.github.astralefae.rezka.player.Ladder
+import io.github.astralefae.rezka.player.Warm
 import io.github.astralefae.rezka.data.resumeTarget
 import io.github.astralefae.rezka.data.startPosition
 import java.io.File
@@ -62,6 +65,27 @@ class DataTest {
         assertEquals("480p", list.pick("720p").name)
         assertEquals("480p", list.pick("360p").name)
         assertEquals("1080p", list.drop(3).pick("4K").name)
+    }
+
+    @Test
+    fun putsAllQualitiesInOnePlaylist() {
+        val list = listOf("1080p Ultra", "1080p", "720p", "480p", "360p").map { Quality(it, "https://v/$it.m3u8", "") }
+        val ladder = Ladder(list)
+        assertEquals(5, ladder.text("480p").lines().count { it.startsWith("#EXT-X-STREAM-INF") })
+        assertEquals(5, list.map { ladder.bitrate(it.name) }.toSet().size)
+        list.forEach { assertEquals(it.name, ladder.name(ladder.bitrate(it.name)!!)) }
+        assertEquals("480p", list.light().name)
+        assertEquals("https://v/480p.m3u8", ladder.text("480p").lines()[2])
+        assertNull(Ladder(listOf(Quality("480p", "", "https://v/a.mp4"))).bitrate("480p"))
+    }
+
+    @Test
+    fun findsThePieceToFetchAhead() {
+        val playlist = "#EXTM3U\n#EXTINF:6.0,\na.ts\n#EXTINF:6.0,\nb.ts\n#EXTINF:4,\nc.ts\n#EXT-X-ENDLIST"
+        assertEquals("a.ts", Warm.segmentAt(playlist, 0.0))
+        assertEquals("b.ts", Warm.segmentAt(playlist, 6.0))
+        assertEquals("c.ts", Warm.segmentAt(playlist, 13.5))
+        assertNull(Warm.segmentAt(playlist, 99.0))
     }
 
     @Test

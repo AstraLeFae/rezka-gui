@@ -3,9 +3,9 @@ package io.github.astralefae.rezka
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
@@ -21,6 +21,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,6 +34,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.github.astralefae.rezka.data.resumeTarget
+import io.github.astralefae.rezka.data.startPosition
 import io.github.astralefae.rezka.data.titleId
 import io.github.astralefae.rezka.player.PlayRequest
 import io.github.astralefae.rezka.player.PlayerActivity
@@ -125,7 +128,13 @@ private fun Root(app: RezkaApp) {
                         scope.launch { snackbar.showSnackbar("Адрес сохранён, подключаюсь заново") }
                     },
                     onQuality = { app.settings.quality = it },
-                    padding,
+                    direct = app.settings.direct,
+                    onDirect = {
+                        app.settings.direct = it
+                        app.site.disconnect()
+                        home.load()
+                    },
+                    padding = padding,
                 )
             }
             composable("title/{url}") { backStack ->
@@ -133,6 +142,14 @@ private fun Root(app: RezkaApp) {
                 val vm = viewModel { DetailsViewModel(url, app.site, app.history) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 val context = LocalContext.current
+                // While the page is being read, the episode behind the big button gets ready.
+                LaunchedEffect(state.voice, state.seasons) {
+                    val voice = state.voice ?: return@LaunchedEffect
+                    val seasons = (state.seasons as? Load.Ready)?.value ?: return@LaunchedEffect
+                    val entry = app.history.find(url)
+                    val key = resumeTarget(entry, seasons)
+                    app.warm.prepare(url, voice.index, key, entry.startPosition(key))
+                }
                 DetailsScreen(
                     state, history.find { titleId(it.url) == titleId(url) },
                     { nav.popBackStack() }, vm::load, vm::selectVoice, vm::selectSeason,

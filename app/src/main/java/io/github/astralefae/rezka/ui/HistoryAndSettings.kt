@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.astralefae.rezka.player.Warm
 import io.github.astralefae.rezka.data.HistoryEntry
 import io.github.astralefae.rezka.data.Settings
 
@@ -91,6 +93,8 @@ fun SettingsScreen(
     version: String,
     onMirror: (String) -> Unit,
     onQuality: (String) -> Unit,
+    direct: Boolean,
+    onDirect: (Boolean) -> Unit,
     padding: PaddingValues,
 ) {
     var text by rememberSaveable { mutableStateOf(mirror) }
@@ -119,13 +123,24 @@ fun SettingsScreen(
             Button({ normalized?.let { text = it; onMirror(it) } }, enabled = normalized != null && normalized != mirror) {
                 Text("Сохранить")
             }
+            var without by remember { mutableStateOf(direct) }
+            Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text("Работать без VPN", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Если провайдер не пускает на сайт, приложение попробует пройти само. Помогает не у всех провайдеров, тогда нужен VPN.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(without, { without = it; onDirect(it) })
+            }
             Text("Качество по умолчанию", Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Если такого нет, включится ближайшее ниже.",
+                "«Авто» подстраивается под скорость интернета, остальные не меняются сами. Если выбранного нет, включится ближайшее ниже.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("360p", "480p", "720p", "1080p", "1080p Ultra", "2K", "4K").forEach { name ->
+                listOf(Warm.AUTO, "360p", "480p", "720p", "1080p", "1080p Ultra", "2K", "4K").forEach { name ->
                     FilterChip(selected == name, { selected = name; onQuality(name) }, { Text(name) })
                 }
             }

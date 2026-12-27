@@ -27,7 +27,7 @@ class Site(private val settings: Settings) {
     /** Finds a working mirror unless one is already in use. */
     suspend fun connect(): String = withContext(Dispatchers.IO) {
         base ?: connecting.withLock {
-            base ?: client.connect(settings.mirrorCandidates().joinToString("\n")).also {
+            base ?: client.apply { setDirect(settings.direct) }.connect(settings.mirrorCandidates().joinToString("\n")).also {
                 settings.lastMirror = it
                 base = it
             }

@@ -15,9 +15,25 @@ class Settings(context: Context) {
         get() = prefs.getString("last_mirror", "").orEmpty()
         set(value) = prefs.edit { putString("last_mirror", value) }
 
+    /** Go past a provider that blocks the site by its name; see core/direct.go. */
+    var direct: Boolean
+        get() = prefs.getBoolean("direct", true)
+        set(value) = prefs.edit { putBoolean("direct", value) }
+
+    /** A quality name or [io.github.astralefae.rezka.player.Warm.AUTO]. */
     var quality: String
-        get() = prefs.getString("quality", null) ?: "1080p"
+        get() = prefs.getString("quality", null) ?: "Авто"
         set(value) = prefs.edit { putString("quality", value) }
+
+    /** An id of [io.github.astralefae.rezka.player.Enhance]. */
+    var enhance: String
+        get() = prefs.getString("enhance", "").orEmpty()
+        set(value) = prefs.edit { putString("enhance", value) }
+
+    /** An id of [io.github.astralefae.rezka.player.Smooth]. */
+    var smooth: String
+        get() = prefs.getString("smooth", "").orEmpty()
+        set(value) = prefs.edit { putString("smooth", value) }
 
     /** The user's mirror, then the one that worked last time, then the built-in list. */
     fun mirrorCandidates(): List<String> =

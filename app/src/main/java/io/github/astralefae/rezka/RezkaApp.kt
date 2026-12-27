@@ -10,12 +10,14 @@ import io.github.astralefae.rezka.data.HistoryStore
 import io.github.astralefae.rezka.data.Settings
 import io.github.astralefae.rezka.data.Site
 import io.github.astralefae.rezka.data.USER_AGENT
+import io.github.astralefae.rezka.player.Warm
 import java.io.File
 import okhttp3.OkHttpClient
 
 class RezkaApp : Application(), SingletonImageLoader.Factory {
     val settings by lazy { Settings(this) }
     val site by lazy { Site(settings) }
+    val warm by lazy { Warm(this, site, settings) }
     val history by lazy { HistoryStore(File(filesDir, "history.json")) }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {

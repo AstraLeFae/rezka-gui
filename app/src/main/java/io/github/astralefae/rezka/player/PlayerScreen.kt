@@ -30,7 +30,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.HighQuality
@@ -116,6 +118,12 @@ fun PlayerScreen(model: PlayerViewModel, state: PlayerState, inPip: Boolean, onB
             hint = null
         }
     }
+    LaunchedEffect(state.notice) {
+        if (state.notice != null) {
+            delay(3_500)
+            model.noticeShown()
+        }
+    }
     fun seekBy(ms: Long) {
         val end = player.duration.takeIf { it > 0 } ?: return
         player.seekTo((player.currentPosition + ms).coerceIn(0, end))
@@ -124,11 +132,11 @@ fun PlayerScreen(model: PlayerViewModel, state: PlayerState, inPip: Boolean, onB
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            factory = { PlayerView(it).apply { useController = false; this.player = player } },
+            factory = { PlayerView(it).apply { useController = false }.also(model::attach) },
             update = {
                 it.resizeMode = if (zoom) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
             },
-            onRelease = { it.player = null },
+            onRelease = model::detach,
             modifier = Modifier.fillMaxSize(),
         )
         if (inPip) return@Box
@@ -143,12 +151,14 @@ fun PlayerScreen(model: PlayerViewModel, state: PlayerState, inPip: Boolean, onB
             onNext = { model.next() },
             onZoom = { touches++; zoom = !zoom },
             onQuality = model::setQuality,
+            onEnhance = model::setEnhance,
+            onSmooth = model::setSmooth,
             onSubtitle = model::setSubtitle,
             onSpeed = model::setSpeed,
             onRetry = model::retry,
             onDialog = { dialogOpen = it },
         )
-        hint?.let {
+        (hint ?: state.notice)?.let {
             Text(
                 it,
                 Modifier.align(Alignment.TopCenter).padding(top = 72.dp)
@@ -203,7 +213,7 @@ private fun Gestures(onTap: () -> Unit, onSeek: (Long) -> Unit, onHint: (String)
 
 private fun Activity.brightness(): Float = window.attributes.screenBrightness.takeIf { it >= 0 } ?: 0.5f
 
-private enum class Menu { Quality, Subtitles, Speed }
+private enum class Menu { Quality, Enhance, Smooth, Subtitles, Speed }
 
 @Composable
 fun PlayerControls(
@@ -221,6 +231,8 @@ fun PlayerControls(
     onNext: () -> Unit,
     onZoom: () -> Unit,
     onQuality: (String) -> Unit,
+    onEnhance: (Enhance) -> Unit,
+    onSmooth: (Smooth) -> Unit,
     onSubtitle: (String?) -> Unit,
     onSpeed: (Float) -> Unit,
     onRetry: () -> Unit,
@@ -281,7 +293,9 @@ fun PlayerControls(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${clock(position)} / ${clock(duration)}", color = Color.White, style = MaterialTheme.typography.labelLarge)
                         Box(Modifier.weight(1f))
-                        if (state.qualities.isNotEmpty()) MenuButton(Icons.Rounded.HighQuality, state.quality) { show(Menu.Quality) }
+                        if (state.qualities.isNotEmpty()) MenuButton(Icons.Rounded.HighQuality, qualityLabel(state)) { show(Menu.Quality) }
+                        MenuButton(Icons.Rounded.AutoAwesome, if (state.enhance == Enhance.Off) "Улучшить" else state.enhance.title) { show(Menu.Enhance) }
+                        MenuButton(Icons.Rounded.Animation, if (state.smooth == Smooth.Off) "Плавность" else state.smooth.title) { show(Menu.Smooth) }
                         if (state.subtitles.isNotEmpty()) MenuButton(Icons.Rounded.ClosedCaption, state.subtitle ?: "Субтитры") { show(Menu.Subtitles) }
                         MenuButton(Icons.Rounded.Speed, speedLabel(state.speed)) { show(Menu.Speed) }
                         MenuButton(Icons.Rounded.AspectRatio, if (zoom) "Заполнить" else "Вписать", onZoom)
@@ -292,11 +306,16 @@ fun PlayerControls(
     }
     when (menu) {
         Menu.Quality -> Choice("Качество", state.qualities, state.quality, { it }, onQuality) { show(null) }
+        Menu.Enhance -> Choice("Улучшение картинки", Enhance.entries, state.enhance, { it.title }, onEnhance, { it.about }) { show(null) }
+        Menu.Smooth -> Choice("Плавность (эксперимент)", Smooth.entries, state.smooth, { it.title }, onSmooth, { it.about }) { show(null) }
         Menu.Subtitles -> Choice("Субтитры", listOf(null) + state.subtitles, state.subtitle, { it ?: "Выключены" }, onSubtitle) { show(null) }
         Menu.Speed -> Choice("Скорость", listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f), state.speed, ::speedLabel, onSpeed) { show(null) }
         null -> Unit
     }
 }
+
+private fun qualityLabel(state: PlayerState) =
+    if (state.quality == Warm.AUTO && state.playingQuality.isNotEmpty()) "${Warm.AUTO} · ${state.playingQuality}" else state.quality
 
 private fun speedLabel(speed: Float) = "${speed.toString().removeSuffix(".0")}×"
 
@@ -348,7 +367,7 @@ private fun MenuButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun <T> Choice(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, onClose: () -> Unit) {
+private fun <T> Choice(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, about: (T) -> String? = { null }, onClose: () -> Unit) {
     AlertDialog(
         onClose, confirmButton = { TextButton(onClose) { Text("Закрыть") } },
         title = { Text(title) },
@@ -360,7 +379,10 @@ private fun <T> Choice(title: String, options: List<T>, selected: T, label: (T) 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(option == selected, null)
-                        Text(label(option), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(label(option), style = MaterialTheme.typography.bodyLarge)
+                            about(option)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                        }
                     }
                 }
             }

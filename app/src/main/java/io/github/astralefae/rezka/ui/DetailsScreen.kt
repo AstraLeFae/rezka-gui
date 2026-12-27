@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material3.Button
@@ -93,10 +92,11 @@ class DetailsViewModel(private val url: String, private val site: Site, private 
         job?.cancel()
         state.value = DetailsState()
         job = viewModelScope.launch {
-            val details = attempt { site.details(url) }
+            // Voices for Premium accounts play only a teaser here, so they are not shown at all.
+            val details = attempt { site.details(url).let { it.copy(voices = it.voices.filterNot(Voice::premium)) } }
             state.update { it.copy(details = details) }
             if (details !is Load.Ready) return@launch
-            val voices = details.value.voices.filterNot { it.premium }
+            val voices = details.value.voices
             val watched = history.find(url)?.voice
             val voice = voices.find { it.name == watched } ?: voices.find { it.default } ?: voices.firstOrNull()
             if (voice == null) {
@@ -251,16 +251,12 @@ private fun VoicePicker(selected: Voice, voices: List<Voice>, onVoice: (Voice) -
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             voices.forEach { voice ->
                 Row(
-                    Modifier.fillMaxWidth().clickable(enabled = !voice.premium) { open = false; onVoice(voice) }
+                    Modifier.fillMaxWidth().clickable { open = false; onVoice(voice) }
                         .padding(horizontal = 12.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RadioButton(voice.index == selected.index, null, Modifier.padding(12.dp), enabled = !voice.premium)
-                    Text(
-                        voice.name, Modifier.weight(1f),
-                        color = if (voice.premium) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (voice.premium) Icon(Icons.Rounded.Lock, "Нужен Premium", Modifier.padding(end = 12.dp).size(18.dp), tint = MaterialTheme.colorScheme.outline)
+                    RadioButton(voice.index == selected.index, null, Modifier.padding(12.dp))
+                    Text(voice.name, Modifier.weight(1f))
                 }
             }
         }

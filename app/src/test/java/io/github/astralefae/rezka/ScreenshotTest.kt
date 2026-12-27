@@ -102,7 +102,7 @@ class ScreenshotTest {
     fun historyList() = tab("history", Tab.History) { HistoryScreen(history, {}, {}, it) }
 
     @Test
-    fun settings() = tab("settings", Tab.Settings) { SettingsScreen("", "1080p", "https://example.tv/", "0.1.0", {}, {}, it) }
+    fun settings() = tab("settings", Tab.Settings) { SettingsScreen("", "1080p", "https://example.tv/", "0.1.0", {}, {}, true, {}, it) }
 
     @Test
     fun details() = shot("details") {
@@ -128,7 +128,7 @@ class ScreenshotTest {
         Box(Modifier.fillMaxSize().background(Color(0xFF33475B))) {
             PlayerControls(
                 PlayerState("Северный маяк", EpisodeKey(2, 3), loading = false, playing = true, qualities = listOf("1080p"), quality = "1080p", subtitles = listOf("Русские"), hasPrevious = true, hasNext = true),
-                true, 1_520_000, 2_900_000, 1_800_000, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                true, 1_520_000, 2_900_000, 1_800_000, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
             )
         }
     }

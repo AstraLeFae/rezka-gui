@@ -26,10 +26,35 @@ type Client struct {
 	mu     sync.RWMutex
 	site   *hdrezka.HDRezka
 	videos map[string]*hdrezka.Video
+	direct *Direct
+	door   string // entrance of direct for the site library
+	media  *media // nil if it could not start: the player then loads by itself
 }
 
 func NewClient() *Client {
-	return &Client{videos: map[string]*hdrezka.Video{}}
+	d := newDirect()
+	c := &Client{videos: map[string]*hdrezka.Video{}, direct: d, door: d.entrance()}
+	c.media, _ = startMedia(c.base, d.DialContext)
+	return c
+}
+
+// SetDirect turns the way past a block by the site's name on or off; see Direct.
+func (c *Client) SetDirect(on bool) { c.direct.SetEnabled(on) }
+
+func (c *Client) base() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.site == nil {
+		return ""
+	}
+	return strings.TrimRight(c.site.URL.String(), "/")
+}
+
+func (c *Client) wrap(link string) string {
+	if c.media == nil {
+		return link
+	}
+	return c.media.wrap(link)
 }
 
 type item struct {
@@ -112,6 +137,9 @@ func (c *Client) Connect(mirrors string) (base string, err error) {
 		return "", errors.New("не задано ни одного зеркала")
 	}
 	site := hdrezka.New().WithAntiBotSolver(true).WithMirrors(list...)
+	if c.door != "" && c.direct.on.Load() {
+		site.WithProxy(c.door)
+	}
 	site.Client.Timeout = probeTimeout
 	if err := site.Init(); err != nil {
 		return "", err
@@ -323,7 +351,7 @@ func (c *Client) Stream(titleURL string, voiceIndex, seasonNumber, episodeNumber
 		if format.IsPremium || (format.HLS == "" && format.MP4 == "") {
 			continue
 		}
-		out.Qualities = append(out.Qualities, quality{Name: name, HLS: format.HLS, MP4: format.MP4})
+		out.Qualities = append(out.Qualities, quality{Name: name, HLS: c.wrap(format.HLS), MP4: c.wrap(format.MP4)})
 	}
 	if len(out.Qualities) == 0 {
 		return "", errors.New("сайт не вернул доступный поток")
@@ -333,7 +361,7 @@ func (c *Client) Stream(titleURL string, voiceIndex, seasonNumber, episodeNumber
 			continue
 		}
 		lang, _ := hdrezka.SubtitleLanguageCode(name)
-		out.Subtitles = append(out.Subtitles, subtitle{Name: name, Lang: lang, URL: resolve(site, link)})
+		out.Subtitles = append(out.Subtitles, subtitle{Name: name, Lang: lang, URL: c.wrap(resolve(site, link))})
 	}
 	slices.SortFunc(out.Subtitles, func(a, b subtitle) int { return strings.Compare(a.Name, b.Name) })
 	return encode(out)

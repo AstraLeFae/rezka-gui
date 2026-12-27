@@ -57,7 +57,10 @@ fun List<Quality>.pick(wanted: String): Quality {
     return firstOrNull { it.name.resolution() <= limit } ?: last()
 }
 
-private fun String.resolution(): Int = when {
+/** What to begin with while the speed of the connection is unknown; the list is best first. */
+fun List<Quality>.light(): Quality = firstOrNull { it.name.resolution() <= 480 } ?: last()
+
+internal fun String.resolution(): Int = when {
     startsWith("4K", ignoreCase = true) -> 2160
     startsWith("2K", ignoreCase = true) -> 1440
     else -> takeWhile { it.isDigit() }.toIntOrNull() ?: 0
